@@ -11,6 +11,13 @@ supply your own RADIUS server to perform the actual authentication.
 The latest version has a simple merger of the original `pam_radius`
 session accounting code which will work *only* on Linux.
 
+## Fork changes
+
+This fork adds the `Called-Station-Id` RADIUS attribute (attribute 30) to
+authentication requests. Its value is the hostname of the machine running the
+PAM module. The attribute is included in the initial Access-Request and in
+requests sent in response to an Access-Challenge.
+
 See INSTALL for instructions on building and installing this module. It has
 been successfully used for RADIUS authentication on CentOS, RHEL and Rocky
 Linux versions 7 to 9, Debian, Ubuntu, many older Linux distributions such

@@ -554,41 +554,29 @@ static void add_attribute(AUTH_HDR *request, uint8_t type, CONST uint8_t *data, 
 }
 
 /**
- * Add an add_called_station_id attribute to a RADIUS packet.
+ * Add the local host name as Called-Station-Id (RADIUS attribute 30).
+ *
+ * Called-Station-Id identifies the destination of the connection from the
+ * user's perspective.  This module has no access to an AP or service
+ * endpoint identifier, so use the local host name consistently.  Do not
+ * resolve it through DNS: a canonical name is deployment dependent and may
+ * differ between requests.
  */
 static void add_called_station_id(AUTH_HDR *request)
 {
-    char hostname[256];
+	char hostname[254]; /* A RADIUS string attribute can hold at most 253 bytes. */
+	size_t length;
 
-    if (gethostname(hostname, sizeof(hostname)) != 0)
-        return;
+	if (gethostname(hostname, sizeof(hostname)) != 0)
+		return;
 
-    hostname[sizeof(hostname) - 1] = '\0';
+	hostname[sizeof(hostname) - 1] = '\0';
+	length = strlen(hostname);
+	if (length == 0)
+		return;
 
-    struct addrinfo hints = {0};
-    struct addrinfo *result = NULL;
-
-    hints.ai_family = AF_UNSPEC;
-    hints.ai_flags = AI_CANONNAME;
-
-    if (getaddrinfo(hostname, NULL, &hints, &result) == 0) {
-        if (result != NULL &&
-            result->ai_canonname != NULL &&
-            result->ai_canonname[0] != '\0') {
-            add_attribute(request, PW_CALLED_STATION_ID,
-                (const uint8_t *)result->ai_canonname,
-                strlen(result->ai_canonname));
-            freeaddrinfo(result);
-            return;
-        }
-
-        if (result != NULL)
-            freeaddrinfo(result);
-    }
-
-    /* Если DNS не вернул canonical name, используем hostname системы. */
-    add_attribute(request, PW_CALLED_STATION_ID,
-        (const uint8_t *)hostname, strlen(hostname));
+	add_attribute(request, PW_CALLED_STATION_ID,
+		      (const uint8_t *)hostname, (int)length);
 }
 
 
@@ -1054,6 +1042,7 @@ static void build_radius_packet(AUTH_HDR *request, CONST char *user, CONST char 
 	 */
 	add_int_attribute(request, PW_NAS_PORT_ID, getpid());
 	add_int_attribute(request, PW_NAS_PORT_TYPE, PW_NAS_PORT_TYPE_VIRTUAL);
+
 }
 
 static int ipaddr_cmp(struct sockaddr_storage const *a, struct sockaddr_storage const *b)
@@ -1525,6 +1514,7 @@ PAM_EXTERN int pam_sm_authenticate(pam_handle_t *pamh, UNUSED int flags, int arg
 	} /* end of password == NULL */
 
 	build_radius_packet(request, user, password, &config);
+	add_called_station_id(request);
 
 	/* not all servers understand this service type, but some do */
 	add_int_attribute(request, PW_USER_SERVICE_TYPE, PW_AUTHENTICATE_ONLY);
@@ -1539,9 +1529,6 @@ PAM_EXTERN int pam_sm_authenticate(pam_handle_t *pamh, UNUSED int flags, int arg
 	PAM_FAIL_CHECK;
 	if (rhost) {
 		add_attribute(request, PW_CALLING_STATION_ID, (const uint8_t *) rhost, strlen(rhost));
-	        /* CALLED_STATION_ID attribute */
-		add_called_station_id(request);
-
 	}
 
 	DPRINT(LOG_DEBUG, "Sending RADIUS request code %d (%s)", request->code, get_packet_name(request->code));
@@ -1604,14 +1591,12 @@ PAM_EXTERN int pam_sm_authenticate(pam_handle_t *pamh, UNUSED int flags, int arg
 
 		/* now that we've got a response, build a new radius packet */
 		build_radius_packet(request, user, resp2challenge, &config);
+		add_called_station_id(request);
 		/* request->code is already PW_ACCESS_REQUEST */
 		request->id++;		/* one up from the request */
 
 		if (rhost) {
 			add_attribute(request, PW_CALLING_STATION_ID, (const uint8_t *) rhost, strlen(rhost));
-			
-			/* CALLED_STATION_ID attribute */
-			add_called_station_id(request);
 		}
 
 		/* copy the state over from the servers response */

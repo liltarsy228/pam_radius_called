@@ -1,9 +1,5 @@
 # pam_radius
 
-[![CI](https://github.com/FreeRADIUS/pam_radius/actions/workflows/ci.yml/badge.svg)](https://github.com/FreeRADIUS/pam_radius/actions/workflows/ci.yml)
-[![CI RPM](https://github.com/FreeRADIUS/pam_radius/actions/workflows/ci-rpm.yml/badge.svg)](https://github.com/FreeRADIUS/pam_radius/actions/workflows/ci-rpm.yml)
-[![CI DEB](https://github.com/FreeRADIUS/pam_radius/actions/workflows/ci-deb.yml/badge.svg)](https://github.com/FreeRADIUS/pam_radius/actions/workflows/ci-deb.yml)
-
 This is the PAM to RADIUS authentication module.  It allows any Linux, OSX or
 Solaris machine to become a RADIUS client for authentication.  You will need to
 supply your own RADIUS server to perform the actual authentication.
